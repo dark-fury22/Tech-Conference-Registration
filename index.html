@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8" />
+    <title>Conference Registration - Complete</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f6f8;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        h1, h2 { text-align: center; color: #2c3e50; }
+        table {
+            width: 90%;
+            margin: 20px auto;
+            border-collapse: collapse;
+            background: white;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        }
+        table th, table td {
+            padding: 10px;
+            text-align: left;
+            border: 1px solid #ddd;
+        }
+        table th {
+            background-color: #3498db;
+            color: white;
+            cursor: pointer;
+            position: relative;
+        }
+        table th.sort-asc::after {
+            content: " ▲";
+            font-size: 0.8em;
+        }
+        table th.sort-desc::after {
+            content: " ▼";
+            font-size: 0.8em;
+        }
+        form, .search-container {
+            background: white;
+            padding: 20px;
+            width: 90%;
+            max-width: 500px;
+            margin: 20px auto;
+            border-radius: 8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        }
+        label { font-weight: bold; }
+        input[type="text"], input[type="email"], select {
+            width: 100%;
+            padding: 8px;
+            margin: 5px 0 15px 0;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+        }
+        input[type="submit"], #exportCSV, #printList {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            font-size: 16px;
+            cursor: pointer;
+            border-radius: 4px;
+            width: 48%;
+        }
+        #printList {
+            background-color: #2ecc71;
+            margin-left: 4%;
+        }
+        .delete-btn {
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .edit-btn {
+            background-color: #f39c12;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 5px;
+        }
+        .export-container {
+            width: 90%;
+            max-width: 500px;
+            margin: 0 auto 20px auto;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Tech Conference 2025 Registration</h1>
+
+<h2>Available Sessions</h2>
+<table>
+    <thead>
+        <tr>
+            <th>Session ID</th>
+            <th>Topic</th>
+            <th>Speaker</th>
+            <th>Time</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr><td>S1</td><td>Introduction to HTML</td><td>Jane Doe</td><td>9:00 AM</td></tr>
+        <tr><td>S2</td><td>JavaScript Basics</td><td>John Smith</td><td>10:30 AM</td></tr>
+        <tr><td>S3</td><td>CSS for Beginners</td><td>Mary Lee</td><td>12:00 PM</td></tr>
+    </tbody>
+</table>
+
+<h2>Register Here</h2>
+<form id="registrationForm" novalidate>
+    <input type="hidden" id="editIndex" value="-1" />
+    <label for="name">Full Name:</label>
+    <input type="text" id="name" name="name" required minlength="3" placeholder="Enter at least 3 characters" />
+
+    <label for="email">Email Address:</label>
+    <input type="email" id="email" name="email" required placeholder="e.g. you@example.com" />
+
+    <label>Gender:</label><br />
+    <input type="radio" id="male" name="gender" value="Male" required />
+    <label for="male">Male</label>
+    <input type="radio" id="female" name="gender" value="Female" />
+    <label for="female">Female</label><br /><br />
+
+    <label for="sessions">Choose Your Session:</label>
+    <select id="sessions" name="sessions" required>
+        <option value="">--Select--</option>
+        <option value="S1">Introduction to HTML</option>
+        <option value="S2">JavaScript Basics</option>
+        <option value="S3">CSS for Beginners</option>
+    </select>
+
+    <input type="checkbox" id="agree" name="agree" required />
+    <label for="agree">I agree to the terms</label><br /><br />
+
+    <input type="submit" value="Register" />
+</form>
+
+<div class="search-container">
+    <label for="search">Search Attendees:</label>
+    <input type="text" id="search" placeholder="Type name, email, or session..." />
+</div>
+
+<div class="export-container">
+    <button id="exportCSV">Download Attendees as CSV</button>
+    <button id="printList">Print Attendee List</button>
+</div>
+
+<h2>Registered Attendees</h2>
+<table id="attendeesTable">
+    <thead>
+        <tr>
+            <th data-column="name">Full Name</th>
+            <th data-column="email">Email</th>
+            <th data-column="gender">Gender</th>
+            <th data-column="session">Session</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+    <tbody></tbody>
+</table>
+
+<script>
+    const form = document.getElementById('registrationForm');
+    const attendeesTable = document.getElementById('attendeesTable').querySelector('tbody');
+    const searchInput = document.getElementById('search');
+    const tableHeaders = document.querySelectorAll('#attendeesTable thead th[data-column]');
+    const exportBtn = document.getElementById('exportCSV');
+    const printBtn = document.getElementById('printList');
+    const editIndexField = document.getElementById('editIndex');
+
+    let attendees = JSON.parse(localStorage.getItem('attendees')) || [];
+    let sortColumn = null;
+    let sortDirection = 'asc';
+
+    // Restore form data on load
+    const savedFormData = JSON.parse(localStorage.getItem('formData')) || {};
+    Object.keys(savedFormData).forEach(key => {
+        const el = document.getElementById(key) || document.querySelector(`[name="${key}"]`);
+        if (el) {
+            if (el.type === "radio" || el.type === "checkbox") {
+                document.querySelectorAll(`[name="${key}"]`).forEach(r => {
+                    if (r.value === savedFormData[key] || (savedFormData[key] === "checked" && r.type === "checkbox")) r.checked = true;
+                });
+            } else {
+                el.value = savedFormData[key];
+            }
+        }
+    });
+
+    // Save form data on change
+    form.addEventListener('input', () => {
+        const data = {
+            name: document.getElementById('name').value,
+            email: document.getElementById('email').value,
+            gender: document.querySelector('input[name="gender"]:checked')?.value || "",
+            sessions: document.getElementById('sessions').value,
+            agree: document.getElementById('agree').checked ? "checked" : ""
+        };
+        localStorage.setItem('formData', JSON.stringify(data));
+    });
+
+    function renderTable(filter = "") {
+        attendeesTable.innerHTML = '';
+        let filtered = attendees.filter(a =>
+            a.name.toLowerCase().includes(filter) ||
+            a.email.toLowerCase().includes(filter) ||
+            a.session.toLowerCase().includes(filter)
+        );
+        if (sortColumn) {
+            filtered.sort((a, b) => {
+                let A = a[sortColumn].toLowerCase(), B = b[sortColumn].toLowerCase();
+                return sortDirection === 'asc' ? (A > B ? 1 : -1) : (A < B ? 1 : -1);
+            });
+        }
+        filtered.forEach(a => {
+            const row = attendeesTable.insertRow();
+            row.insertCell().textContent = a.name;
+            row.insertCell().textContent = a.email;
+            row.insertCell().textContent = a.gender;
+            row.insertCell().textContent = a.session;
+            const actions = row.insertCell();
+            const editBtn = document.createElement('button');
+            editBtn.textContent = "Edit";
+            editBtn.className = "edit-btn";
+            editBtn.onclick = () => {
+                document.getElementById('name').value = a.name;
+                document.getElementById('email').value = a.email;
+                document.querySelector(`input[name="gender"][value="${a.gender}"]`).checked = true;
+                document.getElementById('sessions').value = a.session;
+                document.getElementById('agree').checked = true;
+                editIndexField.value = attendees.indexOf(a);
+                form.querySelector('input[type="submit"]').value = "Update";
+                // Save form data for persistence while editing
+                localStorage.setItem('formData', JSON.stringify({
+                    name: a.name,
+                    email: a.email,
+                    gender: a.gender,
+                    sessions: a.session,
+                    agree: "checked"
+                }));
+            };
+            const delBtn = document.createElement('button');
+            delBtn.textContent = "Delete";
+            delBtn.className = "delete-btn";
+            delBtn.onclick = () => {
+                attendees.splice(attendees.indexOf(a), 1);
+                localStorage.setItem('attendees', JSON.stringify(attendees));
+                renderTable(searchInput.value.toLowerCase());
+            };
+            actions.append(editBtn, delBtn);
+        });
+    }
+
+    renderTable();
+
+    form.addEventListener('submit', e => {
+        e.preventDefault();
+        if (!form.checkValidity()) return form.reportValidity();
+
+        const name = document.getElementById('name').value;
+        const email = document.getElementById('email').value;
+        const gender = document.querySelector('input[name="gender"]:checked').value;
+        const session = document.getElementById('sessions').value;
+        const editIndex = parseInt(editIndexField.value);
+
+        if (editIndex === -1) {
+            attendees.push({ name, email, gender, session });
+        } else {
+            attendees[editIndex] = { name, email, gender, session };
+            editIndexField.value = -1;
+            form.querySelector('input[type="submit"]').value = "Register";
+        }
+
+        localStorage.setItem('attendees', JSON.stringify(attendees));
+        localStorage.removeItem('formData'); // Clear saved form
+        form.reset();
+        renderTable(searchInput.value.toLowerCase());
+    });
+
+    searchInput.addEventListener('input', () => renderTable(searchInput.value.toLowerCase()));
+
+    tableHeaders.forEach(h => {
+        h.addEventListener('click', () => {
+            const col = h.dataset.column;
+            if (sortColumn === col) {
+                sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+            } else {
+                sortColumn = col;
+                sortDirection = 'asc';
+            }
+            tableHeaders.forEach(th => th.classList.remove('sort-asc', 'sort-desc'));
+            h.classList.add(sortDirection === 'asc' ? 'sort-asc' : 'sort-desc');
+            renderTable(searchInput.value.toLowerCase());
+        });
+    });
+
+    exportBtn.addEventListener('click', () => {
+        if (attendees.length === 0) {
+            alert("No attendees to export!");
+            return;
+        }
+        let csvContent = "data:text/csv;charset=utf-8,";
+        // CSV headers
+        const headers = Array.from(document.querySelectorAll('#attendeesTable thead th'))
+            .slice(0, -1) // exclude last 'Action' column
+            .map(th => `"${th.textContent.trim()}"`)
+            .join(",");
+        csvContent += headers + "\r\n";
+        // CSV rows
+        attendees.forEach(a => {
+            csvContent += `"${a.name}","${a.email}","${a.gender}","${a.session}"\r\n`;
+        });
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", "attendees_list.csv");
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    });
+
+    printBtn.addEventListener('click', () => {
+        // Clone table and remove last column (Action)
+        const tableClone = document.getElementById('attendeesTable').cloneNode(true);
+        tableClone.querySelectorAll('th:last-child, td:last-child').forEach(el => el.remove());
+
+        const printWindow = window.open('', '', 'width=800,height=600');
+        printWindow.document.write(`
+            <html>
+            <head>
+                <title>Attendee List</title>
+                <style>
+                    body { font-family: Arial, sans-serif; }
+                    h2 { text-align: center; }
+                    table { border-collapse: collapse; width: 100%; margin-top: 20px; }
+                    th, td { border: 1px solid #000; padding: 8px; text-align: left; }
+                    th { background-color: #f2f2f2; }
+                </style>
+            </head>
+            <body>
+                <h2>Registered Attendees</h2>
+                ${tableClone.outerHTML}
+            </body>
+            </html>
+        `);
+        printWindow.document.close();
+        printWindow.print();
+    });
+</script>
+
+</body>
+</html>
